@@ -186,6 +186,22 @@ fun EditorScreen(file: File, startLine: Int = 0, startFind: String = "", onClose
                                 onClick = { Prefs.editorHighlight = !Prefs.editorHighlight; Prefs.save(context) }
                             )
                             DropdownMenuItem(
+                                text = { Text("Share") },
+                                onClick = {
+                                    menuOpen = false
+                                    if (modified) scope.launch { snackbar.showSnackbar("Pehle Save karo") }
+                                    else shareFiles(context, listOf(file))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Open with...") },
+                                onClick = {
+                                    menuOpen = false
+                                    if (modified) scope.launch { snackbar.showSnackbar("Pehle Save karo") }
+                                    else openWith(context, file)
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Text bada (+)   ${Prefs.editorSize} sp") },
                                 onClick = {
                                     Prefs.editorSize = (Prefs.editorSize + 2).coerceAtMost(32)
