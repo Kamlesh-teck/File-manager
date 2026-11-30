@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Poore storage ki files share / open with ke liye (internal storage aur SD card dono) -->
+    <root-path name="root" path="." />
+</paths>
