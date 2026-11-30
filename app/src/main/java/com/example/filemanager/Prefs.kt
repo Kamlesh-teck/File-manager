@@ -13,6 +13,7 @@ object Prefs {
     var showHidden by mutableStateOf(true)
     var foldersFirst by mutableStateOf(true)
     var showDetails by mutableStateOf(true)     // rows me date aur size
+    var thumbnails by mutableStateOf(true)      // photo/video/APK ke chhote preview
     var textSize by mutableIntStateOf(1)        // 0 chhota, 1 normal, 2 bada
 
     // Editor ki settings
@@ -43,6 +44,7 @@ object Prefs {
         showHidden = s.getBoolean("showHidden", true)
         foldersFirst = s.getBoolean("foldersFirst", true)
         showDetails = s.getBoolean("showDetails", true)
+        thumbnails = s.getBoolean("thumbnails", true)
         textSize = s.getInt("textSize", 1).coerceIn(0, 2)
         editorSize = s.getInt("editorSize", 14).coerceIn(8, 32)
         editorWrap = s.getBoolean("editorWrap", false)
@@ -58,6 +60,7 @@ object Prefs {
             .putBoolean("showHidden", showHidden)
             .putBoolean("foldersFirst", foldersFirst)
             .putBoolean("showDetails", showDetails)
+            .putBoolean("thumbnails", thumbnails)
             .putInt("textSize", textSize)
             .putInt("editorSize", editorSize)
             .putBoolean("editorWrap", editorWrap)
@@ -72,6 +75,7 @@ object Prefs {
         showHidden = true
         foldersFirst = true
         showDetails = true
+        thumbnails = true
         textSize = 1
         editorSize = 14
         editorWrap = false
