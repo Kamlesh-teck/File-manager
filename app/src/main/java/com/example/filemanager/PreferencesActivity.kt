@@ -107,6 +107,10 @@ fun PreferencesScreen(onClose: () -> Unit) {
             PrefRow("Text size", "File list ke akshar aur icon: " + sizeNames[Prefs.textSize]) {
                 dialog = "size"
             }
+            SwitchRow(
+                "Thumbnails", "Photo, video aur APK ke chhote preview (band karne par list aur halki)",
+                Prefs.thumbnails
+            ) { Prefs.thumbnails = it; changed() }
             PrefRow("Theme / Colors", "Rang aur dark mode") { dialog = "theme" }
 
             SectionTitle("Editor")
