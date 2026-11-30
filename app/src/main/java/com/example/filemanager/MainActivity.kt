@@ -216,6 +216,15 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                     Intent(context, EditorActivity::class.java).putExtra("path", it.absolutePath)
                 )
             }
+            "share" -> {
+                val items = active.selected.map { File(it) }
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { prepareShare(context, items) } }
+                    r.onSuccess { shareFiles(context, it) }
+                        .onFailure { vm.message = "Share nahi ho paya: ${it.message}" }
+                }
+            }
+            "openwith" -> single?.let { openWith(context, it) }
             "zip" -> {
                 val items = active.selected.map { File(it) }
                 val dir = active.path
@@ -608,6 +617,11 @@ fun ActionsDialog(
                 ActionRow(Icons.Default.Edit, "Rename", single != null) { onAction("rename") }
                 ActionRow(Icons.Default.Delete, "Delete") { onAction("delete") }
                 ActionRow(Icons.Default.Archive, "Zip banao") { onAction("zip") }
+                ActionRow(Icons.Default.Share, "Share (bhejo)") { onAction("share") }
+                ActionRow(
+                    Icons.Default.OpenInNew, "Open with...",
+                    single != null && single.isFile
+                ) { onAction("openwith") }
                 ActionRow(
                     Icons.Default.Description, "Text editor me kholo",
                     single != null && single.isFile
