@@ -60,14 +60,16 @@ val AUDIO_EXTS = setOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus", "amr")
 /** File ke type ke hisab se sahi screen kholta hai */
 fun openFile(context: Context, f: File) {
     val ext = f.extension.lowercase()
-    val target = when {
+    val target: Class<*>? = when {
         ext == "pdf" -> PdfActivity::class.java
         ext == "apk" -> ApkActivity::class.java
         ext in ZIP_EXTS -> ZipActivity::class.java
         ext in IMAGE_EXTS || ext in VIDEO_EXTS || ext in AUDIO_EXTS -> MediaActivity::class.java
-        else -> EditorActivity::class.java
+        ext.isEmpty() || ext in TEXT_EXTS -> EditorActivity::class.java
+        else -> null   // docx, xlsx wagairah: doosre app me kholo
     }
-    context.startActivity(Intent(context, target).putExtra("path", f.absolutePath))
+    if (target == null) openWith(context, f)
+    else context.startActivity(Intent(context, target).putExtra("path", f.absolutePath))
 }
 
 class MediaActivity : ComponentActivity() {
