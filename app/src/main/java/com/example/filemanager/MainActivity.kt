@@ -568,7 +568,7 @@ fun FileRow(f: FileItem, selected: Boolean, onClick: () -> Unit, onLong: () -> U
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FileIcon(f.file, (28f * scale).dp, f.isDir)
+        FileThumb(f, (28f * scale).dp)
         Spacer(Modifier.width(6.dp))
         Column {
             Text(
