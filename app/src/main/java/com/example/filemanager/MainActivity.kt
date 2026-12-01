@@ -255,6 +255,19 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                 onTheme = {
                     scope.launch { drawerState.close() }
                     dialog = "theme"
+                },
+                onSaf = { which ->
+                    scope.launch { drawerState.close() }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        // Android 11+: seedha nahi khulta, folder-permission wale browser se kholte hain
+                        context.startActivity(
+                            Intent(context, SafBrowserActivity::class.java)
+                                .putExtra("which", which)
+                                .putExtra("dest", active.path.absolutePath)
+                        )
+                    } else {
+                        vm.load(vm.activeLeft, File(Environment.getExternalStorageDirectory(), "Android/$which"))
+                    }
                 }
             )
         }
@@ -813,7 +826,12 @@ fun locationList(context: Context): List<Pair<String, File>> {
 }
 
 @Composable
-fun DrawerContent(onPick: (File) -> Unit, onTerminal: () -> Unit, onTheme: () -> Unit) {
+fun DrawerContent(
+    onPick: (File) -> Unit,
+    onTerminal: () -> Unit,
+    onTheme: () -> Unit,
+    onSaf: (String) -> Unit
+) {
     val context = LocalContext.current
     val places = remember { locationList(context) }
     ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
@@ -868,6 +886,8 @@ fun DrawerContent(onPick: (File) -> Unit, onTerminal: () -> Unit, onTheme: () ->
             DrawerItem(Icons.Default.Wifi, "Remote Manager (FTP)", true) {
                 context.startActivity(Intent(context, RemoteActivity::class.java))
             }
+            DrawerItem(Icons.Default.Lock, "Android/data", true) { onSaf("data") }
+            DrawerItem(Icons.Default.Lock, "Android/obb", true) { onSaf("obb") }
         }
     }
 }
