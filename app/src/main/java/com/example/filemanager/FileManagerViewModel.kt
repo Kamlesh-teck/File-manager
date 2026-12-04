@@ -129,6 +129,20 @@ class FileManagerViewModel : ViewModel() {
         private set
     var message by mutableStateOf<String?>(null)
 
+    /** "data" ya "obb": main screen isse dekh kar SAF browser kholti hai (Android 11+ par seedha nahi khulte) */
+    var safRequest by mutableStateOf<String?>(null)
+
+    /** dir Android/data ya Android/obb (ya unke andar) ho to "data"/"obb", warna null */
+    private fun restrictedDir(dir: File): String? {
+        val root = Environment.getExternalStorageDirectory().absolutePath
+        val p = dir.absolutePath
+        for (w in listOf("data", "obb")) {
+            val base = "$root/Android/$w"
+            if (p == base || p.startsWith("$base/")) return w
+        }
+        return null
+    }
+
     private fun pane(isLeft: Boolean) = if (isLeft) left else right
     private val active get() = pane(activeLeft)
     private val other get() = pane(!activeLeft)
@@ -191,6 +205,14 @@ class FileManagerViewModel : ViewModel() {
     }
 
     fun load(isLeft: Boolean, dir: File, history: Boolean = true): Job {
+        // Android 11+: Android/data aur Android/obb seedha nahi khulte, isliye pane badalne ke bajay
+        // SAF browser kholne ki request bhejo (har raaste se: tap, bookmark, search, back)
+        val restricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) restrictedDir(dir) else null
+        if (restricted != null) {
+            safRequest = restricted
+            return Job().apply { complete() }
+        }
+
         // pichla load chal raha ho to rok do, taaki purana natija naye ko na bigade
         if (isLeft) leftJob?.cancel() else rightJob?.cancel()
 
