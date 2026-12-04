@@ -166,6 +166,19 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
     val startRoot = remember { Environment.getExternalStorageDirectory().absolutePath }
     val insideHome = active.path.absolutePath.startsWith("$startRoot/")
 
+    // Android/data ya Android/obb par tap hua: SAF browser kholo (permission wahin se milti hai)
+    val safWanted = vm.safRequest
+    LaunchedEffect(safWanted) {
+        if (safWanted != null) {
+            vm.safRequest = null
+            context.startActivity(
+                Intent(context, SafBrowserActivity::class.java)
+                    .putExtra("which", safWanted)
+                    .putExtra("dest", active.path.absolutePath)
+            )
+        }
+    }
+
     BackHandler(
         enabled = drawerState.isOpen || count > 0 || searching || insideHome || active.back.isNotEmpty()
     ) {
