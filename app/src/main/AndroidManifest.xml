@@ -77,5 +77,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <activity android:name=".SafBrowserActivity" android:exported="false" />
+        <activity android:name=".BatchRenameActivity" android:exported="false" />
     </application>
 </manifest>
