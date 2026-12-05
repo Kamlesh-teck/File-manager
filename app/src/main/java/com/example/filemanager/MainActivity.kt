@@ -238,6 +238,12 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                 }
             }
             "openwith" -> single?.let { openWith(context, it) }
+            "batch" -> {
+                val sel = active.selected
+                // pane me jis kram me dikh rahi hain, usi kram me (number usi hisaab se lagenge)
+                BatchRequest.files = active.files.filter { it.path in sel }.map { it.file }
+                context.startActivity(Intent(context, BatchRenameActivity::class.java))
+            }
             "zip" -> {
                 val items = active.selected.map { File(it) }
                 val dir = active.path
@@ -641,6 +647,7 @@ fun ActionsDialog(
                 ActionRow(Icons.Default.ContentCopy, "Copy (doosre pane me)") { onAction("copy") }
                 ActionRow(Icons.Default.DriveFileMove, "Move (doosre pane me)") { onAction("move") }
                 ActionRow(Icons.Default.Edit, "Rename", single != null) { onAction("rename") }
+                ActionRow(Icons.Default.FormatListNumbered, "Batch rename (kai files ek saath)") { onAction("batch") }
                 ActionRow(Icons.Default.Delete, "Delete") { onAction("delete") }
                 ActionRow(Icons.Default.Archive, "Zip banao") { onAction("zip") }
                 ActionRow(Icons.Default.Share, "Share (bhejo)") { onAction("share") }
