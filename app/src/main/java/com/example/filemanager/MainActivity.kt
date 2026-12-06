@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -151,6 +152,9 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var dialog by remember { mutableStateOf<String?>(null) }
+    var extractMsg by remember { mutableStateOf<String?>(null) }
+    var extractFrac by remember { mutableFloatStateOf(-1f) }
+    var extractJob by remember { mutableStateOf<Job?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var plusOpen by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -238,6 +242,7 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                 }
             }
             "openwith" -> single?.let { openWith(context, it) }
+            "extract" -> dialog = "extract"
             "batch" -> {
                 val sel = active.selected
                 // pane me jis kram me dikh rahi hain, usi kram me (number usi hisaab se lagenge)
@@ -254,6 +259,59 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                         { "Zip nahi bana: ${it.message}" }
                     )
                     vm.refreshAll()
+                }
+            }
+        }
+    }
+
+    // mode: 0 = yahin, 1 = naye folder me (zip ke naam ka), 2 = doosre pane me
+    fun runExtract(mode: Int) {
+        val zips = active.selected.map { File(it) }.filter { it.extension.lowercase() in ZIP_EXTS }
+        if (zips.isEmpty()) return
+        val here = active.path
+        val otherDir = if (vm.activeLeft) vm.right.path else vm.left.path
+        extractJob?.cancel()
+        extractMsg = "Shuru ho raha hai..."
+        extractFrac = -1f
+        extractJob = scope.launch {
+            var made = 0
+            var failed = 0
+            var lastTick = 0L
+            var error: String? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    for ((zi, z) in zips.withIndex()) {
+                        val dest = when (mode) {
+                            1 -> uniqueDir(z.parentFile ?: here, z.nameWithoutExtension)
+                            2 -> otherDir
+                            else -> here
+                        }
+                        val base = made
+                        val res = extractArchive(z, dest, mode != 1) { files, done, total, name ->
+                            val now = System.currentTimeMillis()
+                            if (now - lastTick > 200) {
+                                lastTick = now
+                                extractFrac = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else -1f
+                                extractMsg = "(${zi + 1}/${zips.size}) ${z.name}\n${base + files} files  •  $name"
+                            }
+                        }
+                        made += res.files
+                        failed += res.failed
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                error = "cancelled"
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "kuch galat hua"
+            } finally {
+                // cancel hone par bhi ye chalta hai (isme koi suspend call nahi hai)
+                extractMsg = null
+                vm.refreshAll()
+                vm.message = when (error) {
+                    null -> "$made files extract hui" + (if (failed > 0) ", $failed fail" else "")
+                    "cancelled" -> "Extract rok diya ($made files ban chuki)"
+                    else -> "Extract nahi hua: $error"
                 }
             }
         }
@@ -472,12 +530,56 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
         }
     }
 
+    extractMsg?.let { m ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Extract ho raha hai") },
+            text = {
+                Column {
+                    Text(m, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    if (extractFrac >= 0f) LinearProgressIndicator(
+                        progress = { extractFrac }, modifier = Modifier.fillMaxWidth()
+                    )
+                    else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { TextButton({ extractJob?.cancel() }) { Text("Rok do") } }
+        )
+    }
+
     when (dialog) {
+        "extract" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Extract kahan karein?") },
+            text = {
+                Column {
+                    ActionRow(Icons.Default.Folder, "Yahin: ${shortPath(active.path)}") {
+                        dialog = null; runExtract(0)
+                    }
+                    ActionRow(Icons.Default.CreateNewFolder, "Naye folder me (zip ke naam ka)") {
+                        dialog = null; runExtract(1)
+                    }
+                    ActionRow(
+                        Icons.Default.SwapHoriz,
+                        "Doosre pane me: ${shortPath(if (vm.activeLeft) vm.right.path else vm.left.path)}"
+                    ) { dialog = null; runExtract(2) }
+                    Text(
+                        "Pehle se maujood file overwrite nahi hoti, naye naam me (1) lag jata hai.",
+                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } }
+        )
         "actions" -> if (count > 0) ActionsDialog(
             title = single?.name ?: "$count items",
             single = single,
             onAction = { handleAction(it) },
-            onDismiss = { dialog = null }
+            onDismiss = { dialog = null },
+            hasArchive = active.selected.any { File(it).extension.lowercase() in ZIP_EXTS }
         )
         "folder" -> NameDialog("Naya folder", "", { dialog = null }) { vm.newFolder(it); dialog = null }
         "file" -> NameDialog("Nayi file", "", { dialog = null }) { vm.newFile(it); dialog = null }
@@ -637,7 +739,8 @@ fun ActionsDialog(
     title: String,
     single: File?,
     onAction: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    hasArchive: Boolean = false
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -650,6 +753,7 @@ fun ActionsDialog(
                 ActionRow(Icons.Default.FormatListNumbered, "Batch rename (kai files ek saath)") { onAction("batch") }
                 ActionRow(Icons.Default.Delete, "Delete") { onAction("delete") }
                 ActionRow(Icons.Default.Archive, "Zip banao") { onAction("zip") }
+                ActionRow(Icons.Default.Unarchive, "Extract (zip kholo)...", hasArchive) { onAction("extract") }
                 ActionRow(Icons.Default.Share, "Share (bhejo)") { onAction("share") }
                 ActionRow(
                     Icons.Default.OpenInNew, "Open with...",
