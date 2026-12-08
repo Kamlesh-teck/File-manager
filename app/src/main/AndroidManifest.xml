@@ -78,5 +78,7 @@
         </provider>
         <activity android:name=".SafBrowserActivity" android:exported="false" />
         <activity android:name=".BatchRenameActivity" android:exported="false" />
+        <activity android:name=".StorageActivity" android:exported="false" />
+        <activity android:name=".DuplicateActivity" android:exported="false" />
     </application>
 </manifest>
