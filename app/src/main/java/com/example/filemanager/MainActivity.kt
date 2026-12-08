@@ -242,6 +242,16 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                 }
             }
             "openwith" -> single?.let { openWith(context, it) }
+            "analyze" -> single?.let {
+                context.startActivity(
+                    Intent(context, StorageActivity::class.java).putExtra("path", it.absolutePath)
+                )
+            }
+            "dupes" -> single?.let {
+                context.startActivity(
+                    Intent(context, DuplicateActivity::class.java).putExtra("path", it.absolutePath)
+                )
+            }
             "extract" -> dialog = "extract"
             "batch" -> {
                 val sel = active.selected
@@ -764,6 +774,14 @@ fun ActionsDialog(
                     single != null && single.isFile
                 ) { onAction("text") }
                 ActionRow(Icons.Default.Info, "Properties", single != null) { onAction("props") }
+                ActionRow(
+                    Icons.Default.PieChart, "Storage analyze (ye folder)",
+                    single != null && single.isDirectory
+                ) { onAction("analyze") }
+                ActionRow(
+                    Icons.Default.ContentCopy, "Duplicate dhundo (ye folder me)",
+                    single != null && single.isDirectory
+                ) { onAction("dupes") }
                 ActionRow(Icons.Default.SelectAll, "Select all") { onAction("all") }
             }
         },
@@ -1012,6 +1030,12 @@ fun DrawerContent(
             }
             DrawerItem(Icons.Default.Lock, "Android/data", true) { onSaf("data") }
             DrawerItem(Icons.Default.Lock, "Android/obb", true) { onSaf("obb") }
+            DrawerItem(Icons.Default.PieChart, "Storage Analyzer", true) {
+                context.startActivity(Intent(context, StorageActivity::class.java))
+            }
+            DrawerItem(Icons.Default.ContentCopy, "Duplicate Finder", true) {
+                context.startActivity(Intent(context, DuplicateActivity::class.java))
+            }
         }
     }
 }
