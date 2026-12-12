@@ -276,7 +276,7 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
 
     // mode: 0 = yahin, 1 = naye folder me (zip ke naam ka), 2 = doosre pane me
     fun runExtract(mode: Int) {
-        val zips = active.selected.map { File(it) }.filter { it.extension.lowercase() in ZIP_EXTS }
+        val zips = active.selected.map { File(it) }.filter { isExtractable(it) }
         if (zips.isEmpty()) return
         val here = active.path
         val otherDir = if (vm.activeLeft) vm.right.path else vm.left.path
@@ -286,18 +286,19 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
         extractJob = scope.launch {
             var made = 0
             var failed = 0
+            var skipped = 0
             var lastTick = 0L
             var error: String? = null
             try {
                 withContext(Dispatchers.IO) {
                     for ((zi, z) in zips.withIndex()) {
                         val dest = when (mode) {
-                            1 -> uniqueDir(z.parentFile ?: here, z.nameWithoutExtension)
+                            1 -> uniqueDir(z.parentFile ?: here, archiveBaseName(z))
                             2 -> otherDir
                             else -> here
                         }
                         val base = made
-                        val res = extractArchive(z, dest, mode != 1) { files, done, total, name ->
+                        val res = extractAny(z, dest, mode != 1) { files, done, total, name ->
                             val now = System.currentTimeMillis()
                             if (now - lastTick > 200) {
                                 lastTick = now
@@ -307,6 +308,7 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                         }
                         made += res.files
                         failed += res.failed
+                        skipped += res.skipped
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -319,7 +321,8 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                 extractMsg = null
                 vm.refreshAll()
                 vm.message = when (error) {
-                    null -> "$made files extract hui" + (if (failed > 0) ", $failed fail" else "")
+                    null -> "$made files extract hui" + (if (failed > 0) ", $failed fail" else "") +
+                        (if (skipped > 0) ", $skipped link/special chhodi" else "")
                     "cancelled" -> "Extract rok diya ($made files ban chuki)"
                     else -> "Extract nahi hua: $error"
                 }
@@ -533,9 +536,9 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
             }
         ) { pad ->
             Row(Modifier.padding(pad).fillMaxSize()) {
-                FilePane(vm, true, vm.left, Modifier.weight(1f)) { dialog = "actions" }
+                FilePane(vm, true, vm.left, Modifier.weight(1f), onExtract = { dialog = "extract" }) { dialog = "actions" }
                 VerticalDivider()
-                FilePane(vm, false, vm.right, Modifier.weight(1f)) { dialog = "actions" }
+                FilePane(vm, false, vm.right, Modifier.weight(1f), onExtract = { dialog = "extract" }) { dialog = "actions" }
             }
         }
     }
@@ -589,7 +592,7 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
             single = single,
             onAction = { handleAction(it) },
             onDismiss = { dialog = null },
-            hasArchive = active.selected.any { File(it).extension.lowercase() in ZIP_EXTS }
+            hasArchive = active.selected.any { isExtractable(File(it)) }
         )
         "folder" -> NameDialog("Naya folder", "", { dialog = null }) { vm.newFolder(it); dialog = null }
         "file" -> NameDialog("Nayi file", "", { dialog = null }) { vm.newFile(it); dialog = null }
@@ -645,6 +648,7 @@ fun FilePane(
     isLeft: Boolean,
     state: PaneState,
     modifier: Modifier,
+    onExtract: () -> Unit,
     onActions: () -> Unit
 ) {
     val isActive = vm.activeLeft == isLeft
@@ -680,7 +684,11 @@ fun FilePane(
                         vm.setActive(isLeft)
                         if (state.selected.isNotEmpty()) vm.toggleSelect(isLeft, f.file)
                         else if (f.isDir) vm.open(isLeft, f.file)
-                        else openFile(context, f.file)
+                        else if (isTarLike(f.file)) {
+                            // tar / tar.gz / gz: file chun kar seedha Extract ka sawal poochho
+                            vm.toggleSelect(isLeft, f.file)
+                            onExtract()
+                        } else openFile(context, f.file)
                     },
                     onLong = {
                         if (f.path !in state.selected) vm.toggleSelect(isLeft, f.file)
@@ -763,7 +771,7 @@ fun ActionsDialog(
                 ActionRow(Icons.Default.FormatListNumbered, "Batch rename (kai files ek saath)") { onAction("batch") }
                 ActionRow(Icons.Default.Delete, "Delete") { onAction("delete") }
                 ActionRow(Icons.Default.Archive, "Zip banao") { onAction("zip") }
-                ActionRow(Icons.Default.Unarchive, "Extract (zip kholo)...", hasArchive) { onAction("extract") }
+                ActionRow(Icons.Default.Unarchive, "Extract (zip, tar, gz)...", hasArchive) { onAction("extract") }
                 ActionRow(Icons.Default.Share, "Share (bhejo)") { onAction("share") }
                 ActionRow(
                     Icons.Default.OpenInNew, "Open with...",
