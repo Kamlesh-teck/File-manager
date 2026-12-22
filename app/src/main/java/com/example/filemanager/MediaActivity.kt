@@ -65,6 +65,7 @@ fun openFile(context: Context, f: File) {
         ext == "apk" -> ApkActivity::class.java
         ext in ZIP_EXTS -> ZipActivity::class.java
         ext in IMAGE_EXTS || ext in VIDEO_EXTS || ext in AUDIO_EXTS -> MediaActivity::class.java
+        ext in HTML_EXTS -> BrowserActivity::class.java
         ext.isEmpty() || ext in TEXT_EXTS -> EditorActivity::class.java
         else -> null   // docx, xlsx wagairah: doosre app me kholo
     }
