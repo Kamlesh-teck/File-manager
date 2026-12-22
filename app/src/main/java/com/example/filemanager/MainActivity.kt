@@ -252,6 +252,11 @@ fun FileManagerScreen(vm: FileManagerViewModel) {
                     Intent(context, DuplicateActivity::class.java).putExtra("path", it.absolutePath)
                 )
             }
+            "browser" -> single?.let {
+                context.startActivity(
+                    Intent(context, BrowserActivity::class.java).putExtra("path", it.absolutePath)
+                )
+            }
             "extract" -> dialog = "extract"
             "batch" -> {
                 val sel = active.selected
@@ -781,6 +786,10 @@ fun ActionsDialog(
                     Icons.Default.Description, "Text editor me kholo",
                     single != null && single.isFile
                 ) { onAction("text") }
+                ActionRow(
+                    Icons.Default.Language, "Browser me kholo",
+                    single != null && single.isFile && single.extension.lowercase().let { it in HTML_EXTS || it == "svg" }
+                ) { onAction("browser") }
                 ActionRow(Icons.Default.Info, "Properties", single != null) { onAction("props") }
                 ActionRow(
                     Icons.Default.PieChart, "Storage analyze (ye folder)",
@@ -1043,6 +1052,9 @@ fun DrawerContent(
             }
             DrawerItem(Icons.Default.ContentCopy, "Duplicate Finder", true) {
                 context.startActivity(Intent(context, DuplicateActivity::class.java))
+            }
+            DrawerItem(Icons.Default.Language, "Browser", true) {
+                context.startActivity(Intent(context, BrowserActivity::class.java))
             }
         }
     }
